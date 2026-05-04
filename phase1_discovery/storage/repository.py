@@ -43,6 +43,9 @@ class StoryRepository:
             priority_score=story.priority_score,
             published_at=story.published_at,
             discovered_at=story.discovered_at,
+            country=story.country,
+            geo_region=story.geo_region,
+            trending_rank=story.trending_rank,
             extra=story.extra,
             status="new",
         )

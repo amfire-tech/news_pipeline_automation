@@ -1,6 +1,5 @@
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import field_validator
 
 
 class Settings(BaseSettings):
@@ -18,7 +17,7 @@ class Settings(BaseSettings):
     reddit_user_agent: str = "NewsPipeline/1.0"
 
     # ── Database ───────────────────────────────────────────
-    database_url: str = "sqlite:///./data/news_discovery.db"
+    database_url: str = "sqlite:///./data/news.db"
 
     # ── Pipeline ───────────────────────────────────────────
     scheduler_interval_minutes: int = 30
@@ -26,18 +25,22 @@ class Settings(BaseSettings):
     min_credibility_score: int = 40
 
     # ── Geographic Focus ───────────────────────────────────
-    geo_focus: str = "IN"
+    # Comma-separated ISO 3166-1 alpha-2 country codes, e.g. "IN,US,GB"
+    geo_countries: str = "IN"
+    # Comma-separated Google Trends sub-region codes, e.g. "IN-MH,IN-DL,IN-KA"
+    geo_states: str = "IN-MH,IN-DL,IN-KA,IN-TN,IN-GJ"
 
     # ── Logging ────────────────────────────────────────────
     log_level: str = "INFO"
 
-    @field_validator("geo_focus")
-    @classmethod
-    def validate_geo(cls, v: str) -> str:
-        allowed = {"IN", "US", "GB", "GLOBAL"}
-        if v.upper() not in allowed:
-            raise ValueError(f"geo_focus must be one of {allowed}")
-        return v.upper()
+    @property
+    def countries_list(self) -> list[str]:
+        return [c.strip().upper() for c in self.geo_countries.split(",")
+                if c.strip() and c.strip().upper() != "GLOBAL"]
+
+    @property
+    def states_list(self) -> list[str]:
+        return [s.strip().upper() for s in self.geo_states.split(",") if s.strip()]
 
     @property
     def secret_values(self) -> list[str]:

@@ -32,6 +32,11 @@ class DiscoveredStory(Base):
     credibility_score = Column(Integer, default=0)
     priority_score    = Column(Float, default=0.0)
 
+    # Geography
+    country       = Column(String(10), default="", index=True)
+    geo_region    = Column(String(50), default="")
+    trending_rank = Column(Integer, nullable=True)
+
     # Timing
     published_at  = Column(DateTime(timezone=True))
     discovered_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

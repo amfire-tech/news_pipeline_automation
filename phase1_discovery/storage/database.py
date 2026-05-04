@@ -34,12 +34,38 @@ def _get_engine(database_url: str):
     return engine
 
 
+def _migrate_columns(engine) -> None:
+    """Add new columns to existing tables without dropping data."""
+    from sqlalchemy import inspect as sa_inspect, text
+    try:
+        inspector = sa_inspect(engine)
+        tables = inspector.get_table_names()
+        if "discovered_stories" not in tables:
+            return
+        existing = {c["name"] for c in inspector.get_columns("discovered_stories")}
+        new_cols = [
+            ("country",       "VARCHAR(10) DEFAULT ''"),
+            ("geo_region",    "VARCHAR(50) DEFAULT ''"),
+            ("trending_rank", "INTEGER"),
+        ]
+        with engine.connect() as conn:
+            for col_name, col_def in new_cols:
+                if col_name not in existing:
+                    conn.execute(text(
+                        f"ALTER TABLE discovered_stories ADD COLUMN {col_name} {col_def}"
+                    ))
+            conn.commit()
+    except Exception as exc:
+        logger.warning(f"Column migration: {exc}")
+
+
 def init_db(database_url: str):
     """
     Create all tables if they don't exist.
     Call once at application startup.
     """
     engine = _get_engine(database_url)
+    _migrate_columns(engine)
     Base.metadata.create_all(engine)
     logger.info(f"Database initialised at: {database_url}")
     return engine
@@ -47,5 +73,6 @@ def init_db(database_url: str):
 
 def get_session_factory(database_url: str) -> sessionmaker:
     engine = _get_engine(database_url)
+    _migrate_columns(engine)
     Base.metadata.create_all(engine)
     return sessionmaker(bind=engine, expire_on_commit=False)

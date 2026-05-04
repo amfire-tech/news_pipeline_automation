@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discovery Agent</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { DEFAULT: '#6366f1', dark: '#4f46e5' }
+          },
+          animation: {
+            'fade-in': 'fadeIn 0.4s ease-out',
+            'slide-up': 'slideUp 0.3s ease-out',
+            'pulse-dot': 'pulseDot 1.5s infinite',
+          },
+          keyframes: {
+            fadeIn:   { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+            slideUp:  { '0%': { opacity: 0, transform: 'translateY(12px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
+            pulseDot: { '0%,100%': { opacity: 1 }, '50%': { opacity: 0.3 } },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .card-new      { border-left: 3px solid #6366f1; }
+    .card-approved { border-left: 3px solid #22c55e; }
+    .card-rejected { border-left: 3px solid #ef4444; opacity: 0.55; }
+    .cred-bar { height: 4px; border-radius: 2px; transition: width 0.6s ease; }
+    .badge { display:inline-flex; align-items:center; padding:2px 10px; border-radius:9999px; font-size:0.7rem; font-weight:600; letter-spacing:0.04em; text-transform:uppercase; }
+    .trend-badge { display:inline-flex; align-items:center; gap:3px; padding:2px 8px; border-radius:9999px; font-size:0.65rem; font-weight:700; background:#064e3b; color:#6ee7b7; border:1px solid #065f46; }
+    select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236b7280'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 8px center; background-size:14px; padding-right:28px !important; }
+    ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background:#1e1e2e; } ::-webkit-scrollbar-thumb { background:#6366f1; border-radius:3px; }
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+
+<!-- ── TOP BAR ─────────────────────────────────────────────────────── -->
+<header class="bg-gray-900 border-b border-gray-800 sticky top-0 z-50">
+  <div class="max-w-screen-2xl mx-auto px-6 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-brand flex items-center justify-center">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3"/></svg>
+      </div>
+      <div>
+        <p class="text-sm font-bold text-white tracking-tight">Discovery Agent</p>
+        <p class="text-xs text-gray-500">Phase 1 — News Intelligence Pipeline</p>
+      </div>
+    </div>
+
+    <div class="hidden md:flex items-center gap-4 text-xs text-gray-400">
+      <span id="stat-total" class="flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-brand animate-pulse-dot"></span>
+        <span>— stories</span>
+      </span>
+      <span class="text-gray-700">|</span>
+      <span id="stat-trending" class="text-emerald-500">— trending</span>
+      <span class="text-gray-700">|</span>
+      <span id="stat-sources">— sources</span>
+      <span class="text-gray-700">|</span>
+      <span id="stat-lastrun">—</span>
+    </div>
+
+    <button id="btn-run" onclick="triggerRun()"
+      class="flex items-center gap-2 px-4 py-2 bg-brand hover:bg-brand-dark text-white text-xs font-semibold rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+      <svg id="run-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>
+      <svg id="run-spinner" class="w-3.5 h-3.5 animate-spin hidden" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-dasharray="31.4" stroke-dashoffset="10"/></svg>
+      <span id="run-label">Run Pipeline</span>
+    </button>
+  </div>
+</header>
+
+<div class="max-w-screen-2xl mx-auto px-6 py-6 flex gap-6">
+
+  <!-- ── LEFT SIDEBAR ────────────────────────────────────────────── -->
+  <aside class="w-60 flex-shrink-0 space-y-5">
+
+    <!-- Status filter -->
+    <div>
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Status</p>
+      <div class="space-y-1" id="status-filters">
+        <button onclick="setStatus('new')"      class="status-btn w-full text-left px-3 py-2 rounded-lg text-sm active-filter">Queue</button>
+        <button onclick="setStatus('approved')" class="status-btn w-full text-left px-3 py-2 rounded-lg text-sm">Approved</button>
+        <button onclick="setStatus('rejected')" class="status-btn w-full text-left px-3 py-2 rounded-lg text-sm">Rejected</button>
+        <button onclick="setStatus('all')"      class="status-btn w-full text-left px-3 py-2 rounded-lg text-sm">All Stories</button>
+      </div>
+    </div>
+
+    <!-- Trending filter -->
+    <div>
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Trending</p>
+      <button id="btn-trending" onclick="toggleTrending()"
+        class="trend-filter-btn w-full text-left px-3 py-2 rounded-lg text-sm text-gray-400 hover:bg-gray-800 transition flex items-center gap-2">
+        <span>🔥</span><span>Trending Only</span>
+        <span id="trending-count-badge" class="ml-auto text-xs bg-emerald-900 text-emerald-300 px-1.5 py-0.5 rounded-full"></span>
+      </button>
+    </div>
+
+    <!-- Category filter -->
+    <div>
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Category</p>
+      <div class="space-y-1" id="cat-filters">
+        <button onclick="setCategory('all')" class="cat-btn w-full text-left px-3 py-2 rounded-lg text-sm active-filter">All Categories</button>
+      </div>
+    </div>
+
+    <!-- Geography filter -->
+    <div>
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Geography</p>
+      <select id="country-select" onchange="setCountry(this.value)"
+        class="w-full bg-gray-800 border border-gray-700 rounded-lg text-sm text-gray-300 px-3 py-2 focus:outline-none focus:border-brand cursor-pointer">
+        <option value="all">🌐 All Countries</option>
+      </select>
+      <select id="state-select" onchange="setRegion(this.value)"
+        class="hidden mt-2 w-full bg-gray-800 border border-gray-700 rounded-lg text-sm text-gray-300 px-3 py-2 focus:outline-none focus:border-brand cursor-pointer">
+        <option value="all">All States / Regions</option>
+      </select>
+      <p id="geo-hint" class="text-xs text-gray-600 mt-1.5">Select a country to filter by state</p>
+    </div>
+
+    <!-- Credibility filter -->
+    <div>
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Min Credibility</p>
+      <div class="flex items-center gap-2">
+        <input id="cred-slider" type="range" min="0" max="100" value="0" step="5"
+          onchange="document.getElementById('cred-val').textContent=this.value; loadStories()"
+          class="w-full accent-brand" />
+        <span id="cred-val" class="text-xs text-gray-400 w-6">0</span>
+      </div>
+    </div>
+
+    <!-- Category breakdown chart -->
+    <div>
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">Breakdown</p>
+      <div id="cat-breakdown" class="space-y-2 text-xs text-gray-400"></div>
+    </div>
+
+    <!-- Geo breakdown -->
+    <div>
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">By Country</p>
+      <div id="geo-breakdown" class="space-y-2 text-xs text-gray-400"></div>
+    </div>
+
+  </aside>
+
+  <!-- ── MAIN CONTENT ────────────────────────────────────────────── -->
+  <main class="flex-1 min-w-0">
+
+    <!-- Search + count bar -->
+    <div class="flex items-center gap-3 mb-5">
+      <div class="relative flex-1">
+        <svg class="absolute left-3 top-2.5 w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input id="search-input" type="text" placeholder="Search headlines…"
+          oninput="debounceSearch()"
+          class="w-full pl-9 pr-4 py-2 bg-gray-900 border border-gray-800 rounded-lg text-sm text-gray-200 placeholder-gray-600 focus:outline-none focus:border-brand transition" />
+      </div>
+      <span id="story-count" class="text-xs text-gray-500 whitespace-nowrap">— stories</span>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="hidden fixed bottom-6 right-6 z-50 bg-gray-800 border border-gray-700 rounded-xl px-5 py-3 text-sm text-white shadow-2xl animate-slide-up">
+      <span id="toast-msg"></span>
+    </div>
+
+    <!-- Story grid -->
+    <div id="story-grid" class="space-y-3"></div>
+
+    <!-- Load more -->
+    <div class="mt-6 text-center">
+      <button id="btn-more" onclick="loadMore()" class="hidden px-6 py-2 bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 rounded-lg transition">Load more</button>
+    </div>
+
+    <!-- Empty state -->
+    <div id="empty-state" class="hidden text-center py-24 text-gray-600">
+      <svg class="w-12 h-12 mx-auto mb-4 opacity-30" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+      <p class="text-sm">No stories match your filters.</p>
+      <p class="text-xs mt-1">Try running the pipeline or adjusting the filters.</p>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── Constants ─────────────────────────────────────────────────────────
+const COUNTRY_FLAGS = {
+  IN:'🇮🇳', US:'🇺🇸', GB:'🇬🇧', AU:'🇦🇺', CA:'🇨🇦',
+  DE:'🇩🇪', FR:'🇫🇷', JP:'🇯🇵', SG:'🇸🇬', AE:'🇦🇪', NZ:'🇳🇿',
+};
+const COUNTRY_NAMES = {
+  IN:'India', US:'United States', GB:'United Kingdom', AU:'Australia',
+  CA:'Canada', DE:'Germany', FR:'France', JP:'Japan', SG:'Singapore', AE:'UAE',
+};
+const STATE_NAMES = {
+  'IN-MH':'Maharashtra','IN-DL':'Delhi','IN-KA':'Karnataka','IN-TN':'Tamil Nadu',
+  'IN-GJ':'Gujarat','IN-RJ':'Rajasthan','IN-UP':'Uttar Pradesh','IN-WB':'West Bengal',
+  'IN-TG':'Telangana','IN-AP':'Andhra Pradesh','IN-KL':'Kerala','IN-PB':'Punjab',
+  'IN-HR':'Haryana','IN-BR':'Bihar','IN-OR':'Odisha',
+  'US-CA':'California','US-NY':'New York','US-TX':'Texas','US-FL':'Florida',
+  'GB-ENG':'England','GB-SCT':'Scotland',
+};
+
+const CATEGORY_COLORS = {
+  technology:    'bg-indigo-900 text-indigo-300',
+  finance:       'bg-yellow-900 text-yellow-300',
+  politics:      'bg-red-900 text-red-300',
+  sports:        'bg-green-900 text-green-300',
+  health:        'bg-pink-900 text-pink-300',
+  business:      'bg-orange-900 text-orange-300',
+  science:       'bg-cyan-900 text-cyan-300',
+  entertainment: 'bg-purple-900 text-purple-300',
+  general:       'bg-gray-800 text-gray-400',
+};
+
+// ── State ────────────────────────────────────────────────────────────
+let state = {
+  status: 'new', category: 'all', minCred: 0, search: '',
+  country: 'all', geo_region: 'all',
+  offset: 0, total: 0,
+};
+const LIMIT = 30;
+let searchTimer = null;
+let geoData = { countries: {}, regions: {} };
+
+// ── Helpers ───────────────────────────────────────────────────────────
+function credColor(score) {
+  if (score >= 80) return '#22c55e';
+  if (score >= 60) return '#f59e0b';
+  if (score >= 40) return '#f97316';
+  return '#ef4444';
+}
+
+function trustLabel(score) {
+  if (score >= 80) return `<span class="text-xs font-semibold" style="color:#22c55e">High Trust</span>`;
+  if (score >= 60) return `<span class="text-xs font-semibold" style="color:#f59e0b">Verified</span>`;
+  if (score >= 40) return `<span class="text-xs font-semibold" style="color:#f97316">Standard</span>`;
+  return `<span class="text-xs font-semibold" style="color:#ef4444">Unverified</span>`;
+}
+
+function timeAgo(iso) {
+  if (!iso) return '';
+  const diff = Math.floor((Date.now() - new Date(iso)) / 1000);
+  if (diff < 60)    return `${diff}s ago`;
+  if (diff < 3600)  return `${Math.floor(diff/60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+  return `${Math.floor(diff/86400)}d ago`;
+}
+
+function faviconUrl(domain) {
+  return `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
+}
+
+function countryLabel(country, geo_region) {
+  if (!country) return '';
+  const flag = COUNTRY_FLAGS[country] || '';
+  const regionName = STATE_NAMES[geo_region] || '';
+  const countryName = COUNTRY_NAMES[country] || country;
+  const label = regionName ? `${regionName}, ${countryName}` : countryName;
+  return `<span class="text-xs text-gray-500">${flag} ${label}</span>`;
+}
+
+// ── Story card renderer ──────────────────────────────────────────────
+function storyCard(s) {
+  const catClass   = CATEGORY_COLORS[s.category] || CATEGORY_COLORS.general;
+  const credColor_ = credColor(s.credibility_score);
+  const cardClass  = s.status === 'approved' ? 'card-approved' : s.status === 'rejected' ? 'card-rejected' : 'card-new';
+
+  const trendBadge = s.trending_rank
+    ? `<span class="trend-badge">🔥 #${s.trending_rank} Trending${s.approx_traffic ? ' · ' + s.approx_traffic : ''}</span>`
+    : '';
+
+  const geoLabel = countryLabel(s.country, s.geo_region);
+
+  const approveBtn = s.status !== 'approved'
+    ? `<button onclick="updateStatus(${s.id},'approved',this)" title="Approve"
+        class="flex items-center gap-1 px-3 py-1.5 bg-green-900 hover:bg-green-800 text-green-300 text-xs font-medium rounded-lg transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        Approve
+      </button>` : '';
+
+  const rejectBtn = s.status !== 'rejected'
+    ? `<button onclick="updateStatus(${s.id},'rejected',this)" title="Reject"
+        class="flex items-center gap-1 px-3 py-1.5 bg-red-900 hover:bg-red-800 text-red-300 text-xs font-medium rounded-lg transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        Reject
+      </button>` : '';
+
+  const resetBtn = (s.status === 'approved' || s.status === 'rejected')
+    ? `<button onclick="updateStatus(${s.id},'new',this)" title="Move back to queue"
+        class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-400 text-xs font-medium rounded-lg transition">
+        ↩ Queue
+      </button>` : '';
+
+  return `
+  <article id="card-${s.id}" data-id="${s.id}"
+    class="group bg-gray-900 border border-gray-800 rounded-xl p-4 ${cardClass} animate-fade-in hover:border-gray-700 transition-all">
+    <div class="flex items-start gap-4">
+
+      <div class="w-8 h-8 flex-shrink-0 mt-0.5 rounded-lg overflow-hidden bg-gray-800 flex items-center justify-center">
+        <img src="${faviconUrl(s.domain)}" alt="" class="w-5 h-5" onerror="this.style.display='none'">
+      </div>
+
+      <div class="flex-1 min-w-0">
+        <!-- Title + category badge -->
+        <div class="flex items-start justify-between gap-3">
+          <a href="${s.url}" target="_blank" rel="noopener"
+            class="text-sm font-semibold text-gray-100 hover:text-brand leading-snug line-clamp-2 transition">
+            ${s.title}
+          </a>
+          <span class="badge ${catClass} flex-shrink-0 mt-0.5">${s.category}</span>
+        </div>
+
+        <!-- Trending badge -->
+        ${trendBadge ? `<div class="mt-1.5">${trendBadge}</div>` : ''}
+
+        <!-- Summary -->
+        ${s.summary ? `<p class="text-xs text-gray-500 mt-1.5 line-clamp-2 leading-relaxed">${s.summary}</p>` : ''}
+
+        <!-- Meta row -->
+        <div class="flex items-center gap-3 mt-2.5 flex-wrap">
+          <span class="text-xs text-gray-600">${s.source_name}</span>
+          ${geoLabel ? `<span class="text-gray-700 text-xs">·</span>${geoLabel}` : ''}
+          <span class="text-gray-700 text-xs">·</span>
+          <span class="text-xs text-gray-600">${timeAgo(s.discovered_at)}</span>
+          <span class="text-gray-700 text-xs">·</span>
+
+          <!-- Credibility bar + score + trust label -->
+          <div class="flex items-center gap-1.5">
+            <div class="w-14 bg-gray-800 rounded-full" style="height:3px">
+              <div class="cred-bar rounded-full" style="width:${s.credibility_score}%; background:${credColor_}"></div>
+            </div>
+            <span class="text-xs font-mono" style="color:${credColor_}">${s.credibility_score}</span>
+            <span class="text-gray-700 text-xs">·</span>
+            ${trustLabel(s.credibility_score)}
+          </div>
+
+          <span class="text-gray-700 text-xs">·</span>
+          <span class="text-xs text-gray-600">Priority <span class="font-mono text-gray-400">${s.priority_score.toFixed(1)}</span></span>
+        </div>
+
+        <!-- Action buttons -->
+        <div class="flex items-center gap-2 mt-3">
+          ${approveBtn}
+          ${rejectBtn}
+          ${resetBtn}
+        </div>
+      </div>
+
+    </div>
+  </article>`;
+}
+
+
+// ── Load stories ─────────────────────────────────────────────────────
+async function loadStories(append=false) {
+  if (!append) { state.offset = 0; }
+  state.minCred = parseInt(document.getElementById('cred-slider').value);
+  state.search  = document.getElementById('search-input').value.trim();
+
+  const params = new URLSearchParams({
+    status:          state.status,
+    category:        state.category,
+    min_credibility: state.minCred,
+    limit:           LIMIT,
+    offset:          state.offset,
+    search:          state.search,
+    country:         state.country,
+    geo_region:      state.geo_region,
+  });
+
+  const resp = await fetch(`/api/stories?${params}`);
+  const data = await resp.json();
+  state.total = data.total;
+
+  document.getElementById('story-count').textContent = `${data.total} stories`;
+
+  const grid  = document.getElementById('story-grid');
+  const empty = document.getElementById('empty-state');
+  const more  = document.getElementById('btn-more');
+
+  if (!append) { grid.innerHTML = ''; }
+
+  if (data.stories.length === 0 && !append) {
+    empty.classList.remove('hidden');
+    more.classList.add('hidden');
+  } else {
+    empty.classList.add('hidden');
+    data.stories.forEach(s => { grid.insertAdjacentHTML('beforeend', storyCard(s)); });
+    const loaded = state.offset + data.stories.length;
+    more.classList.toggle('hidden', loaded >= state.total);
+  }
+}
+
+function loadMore() {
+  state.offset += LIMIT;
+  loadStories(true);
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────
+async function loadStats() {
+  const resp = await fetch('/api/stats');
+  const d = await resp.json();
+
+  document.getElementById('stat-total').innerHTML =
+    `<span class="w-1.5 h-1.5 rounded-full ${d.pipeline_running ? 'bg-green-400 animate-pulse-dot' : 'bg-brand animate-pulse-dot'}"></span>
+     <span>${d.total} stories</span>`;
+
+  const sources = Object.keys(d.by_source || {}).length;
+  document.getElementById('stat-sources').textContent = `${sources} sources`;
+  document.getElementById('stat-lastrun').textContent = d.last_run ? `Last run ${d.last_run}` : 'Not run yet';
+
+  // Trending count (stories with trending_rank set)
+  if (d.trending_count !== undefined) {
+    document.getElementById('stat-trending').textContent = `${d.trending_count} trending`;
+  }
+
+  // Category breakdown in sidebar
+  const total = Object.values(d.by_category || {}).reduce((a,b)=>a+b, 0) || 1;
+  const bd = document.getElementById('cat-breakdown');
+  const sorted = Object.entries(d.by_category || {}).sort((a,b)=>b[1]-a[1]);
+  bd.innerHTML = sorted.map(([cat, cnt]) => {
+    const pct = Math.round(cnt/total*100);
+    return `<div>
+      <div class="flex justify-between mb-0.5"><span>${cat}</span><span class="text-gray-600">${cnt}</span></div>
+      <div class="w-full bg-gray-800 rounded-full" style="height:2px">
+        <div class="rounded-full bg-brand" style="width:${pct}%;height:2px"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  buildCategoryFilters(Object.keys(d.by_category || {}));
+
+  // Run button state
+  const btn    = document.getElementById('btn-run');
+  const icon   = document.getElementById('run-icon');
+  const spinner= document.getElementById('run-spinner');
+  const label  = document.getElementById('run-label');
+  if (d.pipeline_running) {
+    btn.disabled = true; icon.classList.add('hidden'); spinner.classList.remove('hidden');
+    label.textContent = 'Running…';
+  } else {
+    btn.disabled = false; icon.classList.remove('hidden'); spinner.classList.add('hidden');
+    label.textContent = 'Run Pipeline';
+  }
+}
+
+// ── Geo data ──────────────────────────────────────────────────────────
+async function loadGeos() {
+  const resp = await fetch('/api/geos');
+  geoData = await resp.json();
+
+  const total = Object.values(geoData.countries).reduce((a,b)=>a+b,0) || 1;
+  const geoBd = document.getElementById('geo-breakdown');
+  geoBd.innerHTML = Object.entries(geoData.countries)
+    .sort((a,b)=>b[1]-a[1])
+    .map(([code, cnt]) => {
+      const pct  = Math.round(cnt/total*100);
+      const flag = COUNTRY_FLAGS[code] || '';
+      const name = COUNTRY_NAMES[code] || code;
+      return `<div>
+        <div class="flex justify-between mb-0.5"><span>${flag} ${name}</span><span class="text-gray-600">${cnt}</span></div>
+        <div class="w-full bg-gray-800 rounded-full" style="height:2px">
+          <div class="rounded-full" style="width:${pct}%;height:2px;background:#6366f1"></div>
+        </div>
+      </div>`;
+    }).join('');
+
+  // Populate country dropdown
+  const cSelect = document.getElementById('country-select');
+  cSelect.innerHTML = '<option value="all">All Countries</option>';
+  Object.entries(geoData.countries).sort((a,b)=>b[1]-a[1]).forEach(([code, cnt]) => {
+    const flag = COUNTRY_FLAGS[code] || '';
+    const name = COUNTRY_NAMES[code] || code;
+    const opt  = document.createElement('option');
+    opt.value       = code;
+    opt.textContent = `${flag} ${name} (${cnt})`;
+    cSelect.appendChild(opt);
+  });
+}
+
+function updateStateDropdown(countryCode) {
+  const sSelect = document.getElementById('state-select');
+  const matchingRegions = Object.entries(geoData.regions)
+    .filter(([code]) => code.startsWith(countryCode + '-'))
+    .sort((a,b)=>b[1]-a[1]);
+
+  if (matchingRegions.length === 0) {
+    sSelect.classList.add('hidden');
+    return;
+  }
+
+  sSelect.innerHTML = '<option value="all">All States / Regions</option>';
+  matchingRegions.forEach(([code, cnt]) => {
+    const name = STATE_NAMES[code] || code;
+    const opt  = document.createElement('option');
+    opt.value       = code;
+    opt.textContent = `${name} (${cnt})`;
+    sSelect.appendChild(opt);
+  });
+  sSelect.classList.remove('hidden');
+}
+
+// ── Category filter pills ─────────────────────────────────────────────
+let categoriesBuilt = false;
+function buildCategoryFilters(cats) {
+  if (categoriesBuilt) return;
+  categoriesBuilt = true;
+  const container = document.getElementById('cat-filters');
+  cats.sort().forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'cat-btn w-full text-left px-3 py-2 rounded-lg text-sm';
+    btn.textContent = cat.charAt(0).toUpperCase() + cat.slice(1);
+    btn.onclick = () => { state.category = cat; syncCatUI(btn); loadStories(); };
+    container.appendChild(btn);
+  });
+}
+
+function syncCatUI(activeBtn) {
+  document.querySelectorAll('.cat-btn').forEach(b => {
+    b.className = 'cat-btn w-full text-left px-3 py-2 rounded-lg text-sm text-gray-400 hover:bg-gray-800 transition';
+  });
+  activeBtn.className = 'cat-btn w-full text-left px-3 py-2 rounded-lg text-sm active-filter';
+}
+
+// ── Filter setters ───────────────────────────────────────────────────
+function setStatus(s) {
+  state.status = s;
+  document.querySelectorAll('.status-btn').forEach(b => {
+    b.className = 'status-btn w-full text-left px-3 py-2 rounded-lg text-sm text-gray-400 hover:bg-gray-800 transition';
+  });
+  event.target.className = 'status-btn w-full text-left px-3 py-2 rounded-lg text-sm active-filter';
+  loadStories();
+}
+
+function setCategory(c) {
+  state.category = c;
+  document.querySelectorAll('.cat-btn').forEach(b => {
+    b.className = 'cat-btn w-full text-left px-3 py-2 rounded-lg text-sm text-gray-400 hover:bg-gray-800 transition';
+  });
+  event.target.className = 'cat-btn w-full text-left px-3 py-2 rounded-lg text-sm active-filter';
+  loadStories();
+}
+
+function setCountry(code) {
+  state.country    = code;
+  state.geo_region = 'all';
+  document.getElementById('state-select').value = 'all';
+  if (code !== 'all') {
+    updateStateDropdown(code);
+  } else {
+    document.getElementById('state-select').classList.add('hidden');
+  }
+  loadStories();
+}
+
+function setRegion(code) {
+  state.geo_region = code;
+  loadStories();
+}
+
+function debounceSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadStories, 350);
+}
+
+// ── Status update ─────────────────────────────────────────────────────
+async function updateStatus(id, status, btn) {
+  btn.disabled = true;
+  const resp = await fetch(`/api/stories/${id}/status`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
+  if (resp.ok) {
+    const msg = status === 'approved' ? '✓ Approved — will publish on schedule'
+              : status === 'rejected' ? '✗ Rejected and removed from queue'
+              : '↩ Moved back to queue';
+    showToast(msg);
+    if (state.status !== 'all') {
+      const card = document.getElementById(`card-${id}`);
+      if (card) {
+        card.style.opacity = '0'; card.style.transition = 'opacity 0.3s';
+        setTimeout(() => { card.remove(); state.total--; document.getElementById('story-count').textContent=`${state.total} stories`; }, 300);
+      }
+    }
+    loadStats();
+  } else {
+    btn.disabled = false;
+  }
+}
+
+// ── Trigger pipeline run ─────────────────────────────────────────────
+async function triggerRun() {
+  const resp = await fetch('/api/run', { method: 'POST' });
+  const d = await resp.json();
+  if (d.status === 'already_running') {
+    showToast('Pipeline is already running…');
+  } else {
+    showToast('Pipeline started — fetching from all countries & states');
+    loadStats();
+  }
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  t.classList.remove('hidden');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), 3500);
+}
+
+// ── Active filter style ───────────────────────────────────────────────
+const styleTag = document.createElement('style');
+styleTag.textContent = `.active-filter { background:#312e81; color:#a5b4fc; font-weight:600; } .status-btn, .cat-btn { color:#9ca3af; transition:all 0.15s; } .status-btn:not(.active-filter):hover, .cat-btn:not(.active-filter):hover { background:#1f2937; color:#e5e7eb; }`;
+document.head.appendChild(styleTag);
+
+// ── Auto-refresh every 30s ────────────────────────────────────────────
+setInterval(async () => {
+  await loadStats();
+  if (!document.getElementById('btn-run').disabled) {
+    loadStories();
+  }
+}, 30000);
+
+// ── Init ─────────────────────────────────────────────────────────────
+(async () => {
+  await loadStats();
+  await loadGeos();
+  await loadStories();
+})();
+</script>
+</body>
+</html>

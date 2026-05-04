@@ -61,14 +61,17 @@ REDDIT_SUBREDDITS: dict[str, list[str]] = {
     "entertainment": ["bollywood", "movies", "entertainment"],
 }
 
-# RSS feeds to monitor
+# RSS feeds to monitor — "country" is the ISO 3166-1 alpha-2 code of the source
 RSS_FEEDS: list[dict] = [
-    {"url": "https://feeds.feedburner.com/ndtvnews-top-stories",      "category": "general"},
-    {"url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms", "category": "general"},
-    {"url": "https://www.thehindu.com/news/feeder/default.rss",        "category": "general"},
-    {"url": "https://techcrunch.com/feed/",                            "category": "technology"},
-    {"url": "https://feeds.feedburner.com/venturebeat/SZYF",           "category": "technology"},
-    {"url": "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms", "category": "finance"},
+    {"url": "https://feeds.feedburner.com/ndtvnews-top-stories",               "category": "general",    "country": "IN"},
+    {"url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",       "category": "general",    "country": "IN"},
+    {"url": "https://www.thehindu.com/news/feeder/default.rss",                "category": "general",    "country": "IN"},
+    {"url": "https://techcrunch.com/feed/",                                    "category": "technology", "country": "US"},
+    {"url": "https://feeds.feedburner.com/venturebeat/SZYF",                   "category": "technology", "country": "US"},
+    {"url": "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms", "category": "finance", "country": "IN"},
+    {"url": "https://www.livemint.com/rss/news",                               "category": "finance",    "country": "IN"},
+    {"url": "https://feeds.bbci.co.uk/news/world/rss.xml",                     "category": "general",    "country": "GB"},
+    {"url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",          "category": "general",    "country": "US"},
 ]
 
 DEFAULT_CATEGORY = "general"

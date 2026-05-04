@@ -188,4 +188,4 @@ new -> fact_checked -> written -> published
 
 - **Google Trends:** The API endpoint returns 404. The `google_trends.py` source needs updating to the new endpoint.
 - **Reddit:** Requires valid `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET` in `.env`.
-- **Classifier accuracy:** Currently keyword-based — some stories are miscategorised (e.g. general news tagged as `technology`). A Claude API classifier is planned for Phase 2.
+- **Classifier accuracy:** Currently keyword-based — some stories are miscategorised (e.g. general news tagged as `technology`). An ML-based classifier is planned for Phase 2.

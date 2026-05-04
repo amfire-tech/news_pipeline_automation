@@ -34,6 +34,11 @@ class NormalizedStory:
     credibility_score: int = 0
     priority_score: float = 0.0
 
+    # Geography
+    country: str = ""
+    geo_region: str = ""
+    trending_rank: int | None = None
+
     # Flags
     is_duplicate: bool = False
 
@@ -67,6 +72,9 @@ class Normalizer:
             source_name=raw.source_name,
             published_at=raw.published_at or utcnow(),
             discovered_at=utcnow(),
+            country=raw.country or "",
+            geo_region=raw.geo_region or "",
+            trending_rank=raw.trending_rank,
             extra=raw.extra or {},
         )
 

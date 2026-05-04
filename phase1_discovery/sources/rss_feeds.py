@@ -23,7 +23,11 @@ class RSSFeedSource(BaseSource):
         stories: list[RawStory] = []
         for feed_cfg in RSS_FEEDS:
             try:
-                batch = self._fetch_feed(feed_cfg["url"], feed_cfg.get("category", "general"))
+                batch = self._fetch_feed(
+                    feed_cfg["url"],
+                    feed_cfg.get("category", "general"),
+                    feed_cfg.get("country", ""),
+                )
                 stories.extend(batch)
             except Exception as exc:
                 self.logger.warning(f"RSS feed {feed_cfg['url']} failed: {exc}")
@@ -31,7 +35,7 @@ class RSSFeedSource(BaseSource):
         return stories
 
     @with_retry(max_attempts=2, base_delay=1.5, circuit_name="rss")
-    def _fetch_feed(self, url: str, category: str) -> list[RawStory]:
+    def _fetch_feed(self, url: str, category: str, feed_country: str = "") -> list[RawStory]:
         import feedparser
         self.limiter.acquire()
 
@@ -69,6 +73,8 @@ class RSSFeedSource(BaseSource):
                 published_at=published_at,
                 summary=summary[:500],
                 image_url="",
+                country=feed_country,
+                geo_region="",
                 extra={"feed_url": url, "feed_category": category},
             ))
 

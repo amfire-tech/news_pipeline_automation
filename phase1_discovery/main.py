@@ -8,6 +8,11 @@ Entry point. Run with:
 """
 import argparse
 import sys
+import io
+
+# Force UTF-8 output on Windows so box-drawing chars don't crash
+if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 # ── Setup logging & secrets FIRST — before any other imports ───────────────
 from .utils.logger import setup_logger, update_secrets

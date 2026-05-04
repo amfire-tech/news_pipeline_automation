@@ -21,6 +21,9 @@ class RawStory:
     author: str = ""
     image_url: str = ""
     extra: dict = field(default_factory=dict)  # source-specific metadata
+    country: str = ""                   # ISO 3166-1 alpha-2: "IN", "US"
+    geo_region: str = ""                # Sub-region: "IN-MH", "US-CA"
+    trending_rank: int | None = None    # Position in Google Trends (1 = top)
 
 
 class BaseSource(ABC):

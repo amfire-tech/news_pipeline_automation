@@ -52,6 +52,9 @@ def truncate(text: str, max_len: int = 500) -> str:
 def domain_from_url(url: str) -> str:
     """Extract bare domain from any URL."""
     try:
-        return urlparse(url).netloc.lstrip("www.")
+        netloc = urlparse(url).netloc
+        if netloc.startswith("www."):
+            netloc = netloc[4:]
+        return netloc
     except Exception:
         return ""
